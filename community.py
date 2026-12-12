@@ -92,7 +92,7 @@ def render(st, P, dark, focus=REGION):
     a.metric("Checks so far", total, border=True)
     b.metric("Came back as likely scams", f"{round(100 * scams / total)}%", f"{scams} of {total}",
              delta_color="off", delta_arrow="off", border=True)
-    c.metric("Towns with checks", len(by_place), f"of {len(COORDS)} we cover", delta_color="off", delta_arrow="off", border=True)
+    c.metric("Towns with checks", len(by_place), f"of {len(COORDS) - 1} we cover", delta_color="off", delta_arrow="off", border=True)
 
     colour = {"Likely scam": P["scam"], "Suspicious, can't verify": P["warn"], "Looks legitimate": P["legit"]}
     points = []
@@ -110,7 +110,7 @@ def render(st, P, dark, focus=REGION):
         initial_view_state=pdk.ViewState(
             latitude=COORDS[focus][0] if focus != REGION else 35.85,
             longitude=COORDS[focus][1] if focus != REGION else -78.82,
-            zoom=11.2 if focus != REGION else 9.1, pitch=0),
+            zoom=10.3 if focus != REGION else 9.1, pitch=0),
         layers=[
             pdk.Layer("ScatterplotLayer", points, get_position="[lon, lat]", get_radius="radius",
                       get_fill_color="fill", get_line_color="line", stroked=True, line_width_min_pixels=2,
