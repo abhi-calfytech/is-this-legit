@@ -4,6 +4,7 @@ never the pasted text."""
 import datetime as dt
 import json
 from collections import Counter
+from html import escape
 from pathlib import Path
 
 import altair as alt
@@ -20,12 +21,25 @@ COORDS = {
     "Knightdale": (35.7877, -78.4806), "Research Triangle Park": (35.8992, -78.8636),
 }
 VERDICT_ORDER = ["Likely scam", "Suspicious, can't verify", "Looks legitimate"]
+# The kinds EXTRACT_SYSTEM may return. item_type comes from Claude reading attacker-written text,
+# so only these exact values are ever stored or shown; anything else becomes "other".
+KINDS = ("text message", "email", "website", "phone call", "contractor", "landlord/rental", "charity",
+         "job offer", "online seller", "investment", "other")
+
+
+def _clean(row):
+    """Allowlist every field that reaches the map, charts or tooltip HTML."""
+    kind = str(row.get("item_type") or "").strip().lower()
+    return {"ts": str(row.get("ts", ""))[:19],
+            "place": row.get("place") if row.get("place") in COORDS else None,
+            "verdict": row.get("verdict") if row.get("verdict") in VERDICT_ORDER else "Suspicious, can't verify",
+            "item_type": kind if kind in KINDS else "other"}
 
 
 def log_check(place, verdict, item_type):
     LOG.parent.mkdir(exist_ok=True)
-    row = {"ts": dt.datetime.now().isoformat(timespec="seconds"), "place": place, "verdict": verdict,
-           "item_type": (item_type or "other").lower()}
+    row = _clean({"ts": dt.datetime.now().isoformat(timespec="seconds"), "place": place, "verdict": verdict,
+                  "item_type": item_type})
     with LOG.open("a") as fh:
         fh.write(json.dumps(row) + "\n")
 
@@ -36,8 +50,8 @@ def load_checks():
     rows = []
     for line in LOG.read_text().splitlines():
         try:
-            rows.append(json.loads(line))
-        except json.JSONDecodeError:
+            rows.append(_clean(json.loads(line)))  # re-clean on read, in case the file was edited
+        except (json.JSONDecodeError, AttributeError):
             continue
     return rows
 
@@ -73,9 +87,10 @@ def render(st, P, dark):
     points = []
     for place, rs in by_place.items():
         top, _ = Counter(r.get("verdict") for r in rs).most_common(1)[0]
-        kinds = ", ".join(f"{k} ({v})" for k, v in Counter(r.get("item_type") for r in rs).most_common(3))
+        # Escaped as well as allowlisted: the tooltip template renders HTML.
+        kinds = escape(", ".join(f"{k} ({v})" for k, v in Counter(r.get("item_type") for r in rs).most_common(3)))
         lat, lon = COORDS[place]
-        points.append({"place": place, "lat": lat, "lon": lon, "n": len(rs), "top": top, "kinds": kinds,
+        points.append({"place": escape(place), "lat": lat, "lon": lon, "n": len(rs), "top": escape(top), "kinds": kinds,
                        "radius": 900 + 650 * len(rs) ** 0.5, "fill": _hex_rgb(colour.get(top, P["ink"]), 170),
                        "line": _hex_rgb("#10151C" if not dark else "#E9E4DA", 230)})
 
