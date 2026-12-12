@@ -2,6 +2,7 @@
 Flow: town -> paste text, an email or a screenshot -> warning signs appear -> preliminary verdict ->
 checked verdict -> what to do -> evidence -> report, recover, share."""
 import base64
+import html
 import email
 import random
 import re
@@ -143,8 +144,9 @@ def wait_card(slot, place):
     facts = [s for s in (cached_brief(place) or {}).get("checked_stats", []) if s.get("verdict") == "confirmed"]
     if facts and random.random() < 0.6:
         s = random.choice(facts)
-        slot.markdown(f"<div class='wait'><b>Did you know</b><br/>{s.get('stat')} "
-                      f"<span class='small-muted'>({host(s.get('source_url'))})</span></div>", unsafe_allow_html=True)
+        slot.markdown(f"<div class='wait'><b>Did you know</b><br/>{html.escape(str(s.get('stat', '')))} "
+                      f"<span class='small-muted'>({html.escape(host(s.get('source_url')))})</span></div>",
+                      unsafe_allow_html=True)
     else:
         slot.markdown(f"<div class='wait'><b>Quick tip</b><br/>{random.choice(TIPS)}</div>", unsafe_allow_html=True)
 
@@ -230,7 +232,7 @@ with tab_check:
         status.update(label="Searching official NC and local sources...")
         wait_card(tip, place)
         result = investigate(item, facts, city)
-        v0 = result.get("verdict", "Suspicious, can't verify")
+        v0 = result.get("verdict") if result.get("verdict") in VERDICTS else "Suspicious, can't verify"
         early.markdown(f"**Preliminary: {v0}.** <span class='small-muted'>Fact-checking every source now...</span>",
                        unsafe_allow_html=True)
         status.update(label="Fact-checking every source...")
@@ -247,12 +249,15 @@ with tab_check:
     if o:
         result, check, facts = o["result"], o["check"], o["facts"]
         final = check.get("final") or {}
-        verdict = final.get("verdict") or result.get("verdict") or "Suspicious, can't verify"
+        verdict = next((v for v in (final.get("verdict"), result.get("verdict")) if v in VERDICTS),
+                       "Suspicious, can't verify")
         kind, icon = VERDICTS.get(verdict, VERDICTS["Suspicious, can't verify"])
 
         with st.container(key=f"verdict-{kind}"):
-            st.markdown(f"<div class='verdict-meta'>{final.get('confidence') or result.get('confidence', '')} "
-                        f"confidence · {o['place']}</div>", unsafe_allow_html=True)
+            conf = str(final.get("confidence") or result.get("confidence") or "").lower()
+            conf = conf if conf in ("high", "medium", "low") else "unknown"
+            st.markdown(f"<div class='verdict-meta'>{conf} confidence · {html.escape(rtp.label(o['place']))}</div>",
+                        unsafe_allow_html=True)
             st.markdown(f"## {icon} {verdict}")
             st.markdown(final.get("one_line") or result.get("one_line", ""))
 
