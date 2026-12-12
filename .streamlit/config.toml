@@ -1,0 +1,57 @@
+# Is This Legit? visual theme: a civic public-safety bulletin.
+# Fonts are bundled in ./static (SIL Open Font License), so nothing loads from the web.
+
+[server]
+enableStaticServing = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+font = "Public Sans"
+headingFont = "Fraunces"
+headingFontWeights = [650, 600, 600, 600, 600, 600]
+baseRadius = "0.6rem"
+showWidgetBorder = true
+
+[[theme.fontFaces]]
+family = "Public Sans"
+url = "app/static/PublicSans.woff2"
+weight = "100 900"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Public Sans"
+url = "app/static/PublicSans-Italic.woff2"
+weight = "100 900"
+style = "italic"
+
+[[theme.fontFaces]]
+family = "Fraunces"
+url = "app/static/Fraunces.woff2"
+weight = "100 900"
+style = "normal"
+
+# Light: warm paper and deep civic navy.
+[theme.light]
+primaryColor = "#1D4E89"
+backgroundColor = "#F7F4EE"
+secondaryBackgroundColor = "#ECE6DA"
+textColor = "#18212C"
+linkColor = "#1D4E89"
+borderColor = "#D6CDBD"
+
+[theme.light.sidebar]
+backgroundColor = "#EFE9DE"
+
+# Dark: night ink, same navy family lifted for contrast.
+[theme.dark]
+primaryColor = "#3E78C8"
+backgroundColor = "#10151C"
+secondaryBackgroundColor = "#1A222D"
+textColor = "#E9E4DA"
+linkColor = "#9CC0F0"
+borderColor = "#2C3848"
+
+[theme.dark.sidebar]
+backgroundColor = "#0C1117"

@@ -146,7 +146,7 @@ def suite_sidebar(st):
     """Sidebar button that runs the whole eval suite live in the demo."""
     with st.sidebar:
         st.header("Evals")
-        st.caption("Runs every test case in cases.json and grades it (takes a few minutes).")
+        st.caption("Runs every test case in cases.json and grades it. Takes several minutes and about 20 Claude calls per case, so use it sparingly.")
         if st.button("Run eval suite"):
             with st.spinner("Running test cases..."):
                 rows = run_suite()

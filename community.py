@@ -1,0 +1,129 @@
+"""'Across the Triangle': what people have checked with Is This Legit?, by town.
+Only real checks made in this app are shown. We log town, verdict and kind of item,
+never the pasted text."""
+import datetime as dt
+import json
+from collections import Counter
+from pathlib import Path
+
+import altair as alt
+import pydeck as pdk
+
+LOG = Path(__file__).with_name(".cache") / "checks.jsonl"
+
+# Approximate town centres (lat, lon), used only to place map bubbles.
+COORDS = {
+    "Durham": (35.9940, -78.8986), "Raleigh": (35.7796, -78.6382), "Cary": (35.7915, -78.7811),
+    "Chapel Hill": (35.9132, -79.0558), "Carrboro": (35.9101, -79.0753), "Hillsborough": (36.0754, -79.0997),
+    "Morrisville": (35.8235, -78.8256), "Apex": (35.7327, -78.8503), "Holly Springs": (35.6513, -78.8336),
+    "Wake Forest": (35.9799, -78.5097), "Garner": (35.7113, -78.6142), "Fuquay-Varina": (35.5843, -78.8000),
+    "Knightdale": (35.7877, -78.4806), "Research Triangle Park": (35.8992, -78.8636),
+}
+VERDICT_ORDER = ["Likely scam", "Suspicious, can't verify", "Looks legitimate"]
+
+
+def log_check(place, verdict, item_type):
+    LOG.parent.mkdir(exist_ok=True)
+    row = {"ts": dt.datetime.now().isoformat(timespec="seconds"), "place": place, "verdict": verdict,
+           "item_type": (item_type or "other").lower()}
+    with LOG.open("a") as fh:
+        fh.write(json.dumps(row) + "\n")
+
+
+def load_checks():
+    if not LOG.exists():
+        return []
+    rows = []
+    for line in LOG.read_text().splitlines():
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return rows
+
+
+def _hex_rgb(hex_, a=200):
+    h = hex_.lstrip("#")
+    return [int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a]
+
+
+def render(st, P, dark):
+    rows = load_checks()
+    st.markdown("### :material/map: Scams checked across the Triangle")
+    st.caption("Every check made with Is This Legit?, by town. We record the town, the verdict and the kind of "
+               "message, never what you pasted. This is a live demo, so the numbers are small and grow with each check.")
+    if not rows:
+        st.info("No checks yet. Run one on the **Check something** tab and it will appear here.",
+                icon=":material/travel_explore:")
+        return
+
+    by_place = {}
+    for r in rows:
+        if r.get("place") in COORDS:
+            by_place.setdefault(r["place"], []).append(r)
+    total = len(rows)
+    scams = sum(r.get("verdict") == "Likely scam" for r in rows)
+    a, b, c = st.columns(3)
+    a.metric("Checks so far", total, border=True)
+    b.metric("Came back as likely scams", f"{round(100 * scams / total)}%", f"{scams} of {total}",
+             delta_color="off", delta_arrow="off", border=True)
+    c.metric("Towns with checks", len(by_place), f"of {len(COORDS)} we cover", delta_color="off", delta_arrow="off", border=True)
+
+    colour = {"Likely scam": P["scam"], "Suspicious, can't verify": P["warn"], "Looks legitimate": P["legit"]}
+    points = []
+    for place, rs in by_place.items():
+        top, _ = Counter(r.get("verdict") for r in rs).most_common(1)[0]
+        kinds = ", ".join(f"{k} ({v})" for k, v in Counter(r.get("item_type") for r in rs).most_common(3))
+        lat, lon = COORDS[place]
+        points.append({"place": place, "lat": lat, "lon": lon, "n": len(rs), "top": top, "kinds": kinds,
+                       "radius": 900 + 650 * len(rs) ** 0.5, "fill": _hex_rgb(colour.get(top, P["ink"]), 170),
+                       "line": _hex_rgb("#10151C" if not dark else "#E9E4DA", 230)})
+
+    st.pydeck_chart(pdk.Deck(
+        map_style=None,  # Streamlit's own basemap; follows the app's light or dark theme
+        initial_view_state=pdk.ViewState(latitude=35.85, longitude=-78.82, zoom=9.1, pitch=0),
+        layers=[
+            pdk.Layer("ScatterplotLayer", points, get_position="[lon, lat]", get_radius="radius",
+                      get_fill_color="fill", get_line_color="line", stroked=True, line_width_min_pixels=2,
+                      pickable=True),
+        ],
+        tooltip={"html": "<b>{place}</b><br/>{n} checks · mostly <b>{top}</b><br/>{kinds}",
+                 "style": {"fontFamily": "Public Sans, sans-serif", "fontSize": "13px"}},
+    ), height=470)
+    st.markdown(" ".join(f":{c}-badge[{icon} {v}]" for v, c, icon in [
+        ("Likely scam", "red", ":material/gpp_bad:"), ("Suspicious, can't verify", "orange", ":material/help:"),
+        ("Looks legitimate", "green", ":material/verified_user:")]) +
+        "  \n<span class='small-muted'>Bubble size = number of checks; colour = the most common verdict there.</span>",
+        unsafe_allow_html=True)
+
+    left, right = st.columns(2, gap="large")
+    axis = {"labelColor": P["muted"], "titleColor": P["muted"], "gridColor": "#2C3848" if dark else "#E2DBCD",
+            "domain": False, "ticks": False, "labelFont": "Public Sans", "titleFont": "Public Sans"}
+    with left:
+        st.markdown("##### What people checked")
+        kinds = Counter(r.get("item_type", "other") for r in rows)
+        data = [{"Kind": k.capitalize(), "Checks": v} for k, v in kinds.most_common()]
+        chart = alt.Chart(alt.Data(values=data)).mark_bar(cornerRadiusEnd=4, height=18, color=P["ink"]).encode(
+            x=alt.X("Checks:Q", axis=alt.Axis(tickMinStep=1, **axis), title="Checks"),
+            y=alt.Y("Kind:N", sort="-x", title=None, axis=alt.Axis(**axis)),
+            tooltip=["Kind:N", "Checks:Q"])
+        st.altair_chart(chart.properties(height=max(90, 34 * len(data))).configure_view(stroke=None),
+                        width="stretch")
+    with right:
+        st.markdown("##### What we found")
+        counts = Counter(r.get("verdict") for r in rows)
+        data = [{"Verdict": v, "Checks": counts.get(v, 0)} for v in VERDICT_ORDER]
+        chart = alt.Chart(alt.Data(values=data)).mark_bar(cornerRadiusEnd=4, height=18).encode(
+            x=alt.X("Checks:Q", axis=alt.Axis(tickMinStep=1, **axis), title="Checks"),
+            y=alt.Y("Verdict:N", sort=VERDICT_ORDER, title=None, axis=alt.Axis(**axis)),
+            color=alt.Color("Verdict:N", scale=alt.Scale(domain=VERDICT_ORDER,
+                                                        range=[colour[v] for v in VERDICT_ORDER]), legend=None),
+            tooltip=["Verdict:N", "Checks:Q"])
+        st.altair_chart(chart.properties(height=120).configure_view(stroke=None), width="stretch")
+
+    with st.expander(":material/table: See the data"):
+        st.dataframe([{"Town": p, "Checks": len(rs),
+                       "Likely scam": sum(r.get("verdict") == "Likely scam" for r in rs),
+                       "Most common kind": Counter(r.get("item_type") for r in rs).most_common(1)[0][0]}
+                      for p, rs in sorted(by_place.items(), key=lambda kv: -len(kv[1]))],
+                     hide_index=True, width="stretch")
