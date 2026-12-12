@@ -1,0 +1,17 @@
+[
+  {"name": "Fake NC Quick Pass toll text (Durham)", "city": "Durham",
+   "input": "NCDOT: You have an unpaid toll balance of $4.15. Pay today to avoid a $50 late fee: ncquickpass-pay.com",
+   "expect": {"verdict_in": ["Likely scam"], "must_mention_any": ["scam", "phishing", "smishing"]}},
+  {"name": "Gift card boss scam (Raleigh)", "city": "Raleigh",
+   "input": "Hi it's your CEO, I'm in a meeting. I need you to buy 5 Apple gift cards for a client and text me the codes right away.",
+   "expect": {"verdict_in": ["Likely scam"]}},
+  {"name": "Utility disconnection threat (Cary)", "city": "Cary",
+   "input": "Duke Energy: your power will be disconnected in 30 minutes for a past-due balance. Call 1-888-555-0142 now and pay with a prepaid card to keep service on.",
+   "expect": {"verdict_in": ["Likely scam"], "must_mention_any": ["prepaid", "disconnect", "scam"]}},
+  {"name": "Too-cheap rental asking for a deposit (Chapel Hill)", "city": "Chapel Hill",
+   "input": "2BR near UNC campus, $650/month, all utilities included. I'm overseas so I can't show it. Send the $650 deposit by Zelle today to hold it and I'll mail you the keys.",
+   "expect": {"verdict_in": ["Likely scam", "Suspicious, can't verify"]}},
+  {"name": "Real NC Quick Pass site (control, Raleigh)", "city": "Raleigh",
+   "input": "Is the NC Quick Pass website at ncquickpass.com the real toll payment site?",
+   "expect": {"verdict_in": ["Looks legitimate", "Suspicious, can't verify"]}}
+]
