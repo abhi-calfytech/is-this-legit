@@ -42,8 +42,10 @@ MAX_STEPS = 8
 PAGE_CHARS = 6000
 TODAY = dt.date.today().isoformat()
 
-claude = anthropic.Anthropic()
-tavily = TavilyClient(api_key=os.environ["TAVILY_API_KEY"])
+# Keys come from .env (see .env.example). If one is missing the app shows setup steps instead of crashing.
+MISSING_KEYS = [k for k in ("ANTHROPIC_API_KEY", "TAVILY_API_KEY") if not os.environ.get(k)]
+claude = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY") or "missing")
+tavily = TavilyClient(api_key=os.environ.get("TAVILY_API_KEY") or "missing")
 
 # Usage counters for the evals scorecard (searches, page reads, Claude calls).
 STATS = {"searches": 0, "extracts": 0, "claude_calls": 0}

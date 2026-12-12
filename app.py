@@ -14,11 +14,11 @@ import streamlit as st
 
 import community
 import rtp
-from agent import STATS, cached_brief, extract, investigate, problem_brief, read_screenshot, self_check
-from evals import scorecard, show_scorecard, suite_sidebar
+from agent import MISSING_KEYS, STATS, cached_brief, extract, investigate, problem_brief, read_screenshot, self_check
+from evals import scorecard, show_scorecard
 
 st.set_page_config(page_title="Is This Legit? · Research Triangle", page_icon="static/mark.svg", layout="centered",
-                   initial_sidebar_state="collapsed")
+                   initial_sidebar_state="collapsed", menu_items={"About": "Is This Legit? Scam checker for the Research Triangle, NC. Built with Claude and Tavily."})
 
 # ----------------------------------------------------------------- look and feel
 DARK = getattr(st.context.theme, "type", "light") == "dark"
@@ -161,8 +161,6 @@ def reset_check():
         st.session_state.pop(k, None)
 
 
-with st.sidebar:  # closed by default; only for judges and testing
-    suite_sidebar(st)
 
 # ----------------------------------------------------------------- hero
 st.markdown("<div class='hero'><img src='app/static/mark.svg' alt=''/><div>"
@@ -170,6 +168,11 @@ st.markdown("<div class='hero'><img src='app/static/mark.svg' alt=''/><div>"
             "<h1 class='hero-title'>Is This <em>Legit?</em></h1></div></div>"
             "<p class='hero-sub'>Send the text, email or screenshot that feels off. We check it against official "
             "NC sources and tell you what to do.</p>", unsafe_allow_html=True)
+
+if MISSING_KEYS:
+    st.error(f"Setup needed: add {' and '.join(MISSING_KEYS)} to a `.env` file next to app.py "
+             "(copy `.env.example`), then restart with `streamlit run app.py`.", icon=":material/key:")
+    st.stop()
 
 st.session_state.setdefault("place", rtp.DEFAULT_PLACE)
 tab_check, tab_map = st.tabs([":material/policy: Check something", ":material/map: Across the Triangle"])
@@ -207,6 +210,10 @@ with tab_check:
     city = rtp.label(place)
     item = st.session_state.get("item", "") if mode != MODES[2] else ""
 
+    # One slot for progress and results: a new check replaces the previous results immediately,
+    # so nothing from the last check lingers (greyed out) while the new one runs.
+    slot = st.empty()
+
     # ------------------------------------------------------------- run a check, showing results as they arrive
     if go and not (item.strip() or image):
         st.warning("Add something to check first, or pick an example.", icon=":material/edit_note:")
@@ -214,7 +221,7 @@ with tab_check:
         st.session_state.pop("outcome", None)
         STATS.update(searches=0, extracts=0, claude_calls=0)
         t0 = time.time()
-        live = st.container()
+        live = slot.container()
         with live:
             status = st.status("Reading it...", expanded=False)
             tip = st.empty()
@@ -242,92 +249,92 @@ with tab_check:
         out = {"brief": st.session_state.get("brief") or {}, "draft": result, "check": check}
         st.session_state["outcome"] = {"facts": facts, "result": result, "check": check, "place": place,
                                        "card": scorecard(out, time.time() - t0, dict(STATS))}
-        live.empty()
 
     # ------------------------------------------------------------- results (kept across reruns)
     o = st.session_state.get("outcome")
     if o:
-        result, check, facts = o["result"], o["check"], o["facts"]
-        final = check.get("final") or {}
-        verdict = next((v for v in (final.get("verdict"), result.get("verdict")) if v in VERDICTS),
-                       "Suspicious, can't verify")
-        kind, icon = VERDICTS.get(verdict, VERDICTS["Suspicious, can't verify"])
+        with slot.container():
+            result, check, facts = o["result"], o["check"], o["facts"]
+            final = check.get("final") or {}
+            verdict = next((v for v in (final.get("verdict"), result.get("verdict")) if v in VERDICTS),
+                           "Suspicious, can't verify")
+            kind, icon = VERDICTS.get(verdict, VERDICTS["Suspicious, can't verify"])
 
-        with st.container(key=f"verdict-{kind}"):
-            conf = str(final.get("confidence") or result.get("confidence") or "").lower()
-            conf = conf if conf in ("high", "medium", "low") else "unknown"
-            st.markdown(f"<div class='verdict-meta'>{conf} confidence · {html.escape(rtp.label(o['place']))}</div>",
-                        unsafe_allow_html=True)
-            st.markdown(f"## {icon} {verdict}")
-            st.markdown(final.get("one_line") or result.get("one_line", ""))
+            with st.container(key=f"verdict-{kind}"):
+                conf = str(final.get("confidence") or result.get("confidence") or "").lower()
+                conf = conf if conf in ("high", "medium", "low") else "unknown"
+                st.markdown(f"<div class='verdict-meta'>{conf} confidence · {html.escape(rtp.label(o['place']))}</div>",
+                            unsafe_allow_html=True)
+                st.markdown(f"## {icon} {verdict}")
+                st.markdown(final.get("one_line") or result.get("one_line", ""))
 
-        found = sorted(check.get("findings", []), key=lambda f: ["High", "Medium", "Low"].index(confidence(f)))
-        n, n_all = len(found), len(found) + len(check.get("dropped", []))
-        confirmed = sum(f.get("verdict") == "confirmed" for f in found)
-        official = sum(rtp.is_official(f.get("source_url")) for f in found)
-        to_scam = sum(f.get("supports") == "scam" for f in found)
-        sites = {host(f.get("source_url")) for f in found if f.get("source_url")}
-        t = st.columns(4)
-        t[0].metric("Confirmed", f"{confirmed} of {n_all}", pct(confirmed, n_all), delta_color="off",
-                    delta_arrow="off", border=True, help="Findings matched word for word on the page they cite.")
-        t[1].metric("Official sources", pct(official, n), f"{official} of {n}", delta_color="off",
-                    delta_arrow="off", border=True, help="Government, nonprofit or the agency's own site.")
-        t[2].metric("Point to a scam", pct(to_scam, n), f"{to_scam} of {n}", delta_color="off",
-                    delta_arrow="off", border=True, help="Share of kept findings that point to a scam.")
-        t[3].metric("Sources", len(sites), "re-checked", delta_color="off", delta_arrow="off", border=True)
+            found = sorted(check.get("findings", []), key=lambda f: ["High", "Medium", "Low"].index(confidence(f)))
+            n, n_all = len(found), len(found) + len(check.get("dropped", []))
+            confirmed = sum(f.get("verdict") == "confirmed" for f in found)
+            official = sum(rtp.is_official(f.get("source_url")) for f in found)
+            to_scam = sum(f.get("supports") == "scam" for f in found)
+            sites = {host(f.get("source_url")) for f in found if f.get("source_url")}
+            t = st.columns(4)
+            t[0].metric("Confirmed", f"{confirmed} of {n_all}", pct(confirmed, n_all), delta_color="off",
+                        delta_arrow="off", border=True, help="Findings matched word for word on the page they cite.")
+            t[1].metric("Official sources", pct(official, n), f"{official} of {n}", delta_color="off",
+                        delta_arrow="off", border=True, help="Government, nonprofit or the agency's own site.")
+            t[2].metric("Point to a scam", pct(to_scam, n), f"{to_scam} of {n}", delta_color="off",
+                        delta_arrow="off", border=True, help="Share of kept findings that point to a scam.")
+            t[3].metric("Sources", len(sites), "re-checked", delta_color="off", delta_arrow="off", border=True)
 
-        with st.container(border=True):
-            st.markdown("#### :material/directions_run: What to do now")
-            for i, s in enumerate(result.get("what_to_do", [])[:5], 1):
-                st.markdown(f"**{i}.** {s}")
-            if result.get("official_contact"):
-                st.markdown(f":material/call: {result['official_contact']}")
+            with st.container(border=True):
+                st.markdown("#### :material/directions_run: What to do now")
+                for i, s in enumerate(result.get("what_to_do", [])[:5], 1):
+                    st.markdown(f"**{i}.** {s}")
+                if result.get("official_contact"):
+                    st.markdown(f":material/call: {result['official_contact']}")
 
-        st.markdown("#### :material/fact_check: The evidence")
-        for col, f in zip(st.columns(2) * ((n + 1) // 2), found):
-            with col.container(border=True):
-                st.markdown(CONF[confidence(f)])
-                st.markdown(f.get("corrected") or f.get("finding", ""))
-                st.markdown(source_line(f.get("source_url")), unsafe_allow_html=True)
+            st.markdown("#### :material/fact_check: The evidence")
+            for col, f in zip(st.columns(2) * ((n + 1) // 2), found):
+                with col.container(border=True):
+                    st.markdown(CONF[confidence(f)])
+                    st.markdown(f.get("corrected") or f.get("finding", ""))
+                    st.markdown(source_line(f.get("source_url")), unsafe_allow_html=True)
 
-        with st.expander(":material/flag: Red flags we spotted"):
-            for r in result.get("red_flags", [])[:6] or ["None found."]:
-                st.markdown(f"- {r}")
-        with st.expander(":material/lightbulb: Stay safe next time"):
-            for tip_ in ADVICE.get((facts.get("item_type") or "").lower(), []) + TIPS[:4]:
-                st.markdown(f"- {tip_}")
-        with st.expander(":material/campaign: Report it, or if you already paid"):
-            cols = st.columns(3)
-            for col, (label, url, ic) in zip(cols, REPORT):
-                col.link_button(label, url, icon=ic, width="stretch")
-            for step in RECOVERY:
-                st.markdown(f"- {step}")
-        with st.expander(":material/share: Warn family or friends"):
-            st.code(f"Heads up: I checked this with Is This Legit? and it came back \"{verdict}\". "
-                    f"{final.get('one_line') or result.get('one_line', '')} Don't click links or pay anyone from a "
-                    "message like this.", language=None, wrap_lines=True)
-        with st.expander(":material/source: Sources and quality score"):
-            rows = {}
-            for f in found:
-                h = host(f.get("source_url")) or "unknown"
-                r = rows.setdefault(h, {"Source": h, "Official": rtp.is_official(f.get("source_url")), "Findings": 0,
-                                        "Link": f.get("source_url")})
-                r["Findings"] += 1
-            for r in rows.values():
-                r["Share"] = r["Findings"] / n if n else 0
-            st.dataframe(sorted(rows.values(), key=lambda r: -r["Findings"]), hide_index=True, width="stretch",
-                         column_order=["Source", "Official", "Findings", "Share", "Link"],
-                         column_config={"Share": st.column_config.ProgressColumn("Share of findings", format="percent",
-                                                                                 min_value=0, max_value=1),
-                                        "Link": st.column_config.LinkColumn("Page", display_text="Open ↗")})
-            st.caption("High confidence: confirmed on an official page. Medium: confirmed elsewhere, or partly on an "
-                       "official page. Low: only partly confirmed elsewhere.")
-            show_scorecard(st, o["card"])
+            with st.expander(":material/flag: Red flags we spotted"):
+                for r in result.get("red_flags", [])[:6] or ["None found."]:
+                    st.markdown(f"- {r}")
+            with st.expander(":material/lightbulb: Stay safe next time"):
+                for tip_ in ADVICE.get((facts.get("item_type") or "").lower(), []) + TIPS[:4]:
+                    st.markdown(f"- {tip_}")
+            with st.expander(":material/campaign: Report it, or if you already paid"):
+                cols = st.columns(3)
+                for col, (label, url, ic) in zip(cols, REPORT):
+                    col.link_button(label, url, icon=ic, width="stretch")
+                for step in RECOVERY:
+                    st.markdown(f"- {step}")
+            with st.expander(":material/share: Warn family or friends"):
+                st.code(f"Heads up: I checked this with Is This Legit? and it came back \"{verdict}\". "
+                        f"{final.get('one_line') or result.get('one_line', '')} Don't click links or pay anyone from a "
+                        "message like this.", language=None, wrap_lines=True)
+            with st.expander(":material/source: Sources and quality score"):
+                rows = {}
+                for f in found:
+                    h = host(f.get("source_url")) or "unknown"
+                    r = rows.setdefault(h, {"Source": h, "Official": rtp.is_official(f.get("source_url")), "Findings": 0,
+                                            "Link": f.get("source_url")})
+                    r["Findings"] += 1
+                for r in rows.values():
+                    r["Share"] = r["Findings"] / n if n else 0
+                st.dataframe(sorted(rows.values(), key=lambda r: -r["Findings"]), hide_index=True, width="stretch",
+                             column_order=["Source", "Official", "Findings", "Share", "Link"],
+                             column_config={"Share": st.column_config.ProgressColumn("Share of findings", format="percent",
+                                                                                     min_value=0, max_value=1),
+                                            "Link": st.column_config.LinkColumn("Page", display_text="Open ↗")})
+                st.caption("High confidence: confirmed on an official page. Medium: confirmed elsewhere, or partly on an "
+                           "official page. Low: only partly confirmed elsewhere.")
+                show_scorecard(st, o["card"])
 
-        f1, f2 = st.columns(2)
-        with f1:
-            st.feedback("thumbs", key="helpful")
-        f2.button("Check something else", icon=":material/restart_alt:", on_click=reset_check, width="stretch")
+            f1, f2 = st.columns(2)
+            with f1:
+                st.feedback("thumbs", key="helpful")
+            f2.button("Check something else", icon=":material/restart_alt:", on_click=reset_check, width="stretch")
 
     with st.expander(f":material/insights: Scams in {place}: the numbers"):
         if st.button("Load the local numbers", icon=":material/query_stats:"):
