@@ -4,7 +4,7 @@
 
 Built for Durham, Raleigh, Cary, Chapel Hill and nearby towns, for Claude Build Day 2026, with **Claude** and **Tavily**.
 
-## Demo (1:50)
+## Demo (1:36)
 **[Watch the demo video](demo/Is-This-Legit-demo.mp4)** (narrated, recorded from a real live check). Script: [DEMO.md](DEMO.md).
 
 | Check | Verdict | Share and report | Across the Triangle |

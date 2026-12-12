@@ -1,6 +1,6 @@
 # Is This Legit? · 1:50 demo script
 
-**Video:** `Is-This-Legit-demo.mp4` (1:50, 1280x800, narrated with the ElevenLabs "Daniel" voice). Recorded from a real live check on Dec 12, 2026: Claude + Tavily, no mock data. Verdict arrived about 27 seconds after clicking Check it.
+**Video:** `Is-This-Legit-demo.mp4` (1:50, 1280x800, narrated with the ElevenLabs "Matilda" voice, 1:36). Recorded from a real live check on Dec 12, 2026: Claude + Tavily, no mock data. Verdict arrived about 27 seconds after clicking Check it.
 **Repo:** https://github.com/abhi-calfytech/is-this-legit
 
 | Time | On screen | Narration |
