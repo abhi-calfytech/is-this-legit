@@ -162,9 +162,22 @@ def run_tool(name, args):
             if args.get("recent_days"):
                 kw["days"] = int(args["recent_days"])
                 kw["topic"] = "news"
-            r = tavily.search(args["query"], **kw)
-            return [{"title": x["title"], "url": x["url"], "content": x["content"]}
-                    for x in r["results"] if not is_blocked(x["url"])]
+            # Open search and an official-sites-only search run at the same time; official results first.
+            def search(extra):
+                try:
+                    return tavily.search(args["query"], **kw, **extra)["results"]
+                except Exception as e:
+                    log(f"  search failed: {e}")
+                    return []
+            with ThreadPoolExecutor(2) as pool:
+                official, open_web = pool.map(search, [{"include_domains": rtp.TRUSTED_SEARCH_DOMAINS}, {}])
+            rows, seen = [], set()
+            for x in official + open_web:
+                if x["url"] not in seen and not is_blocked(x["url"]):
+                    seen.add(x["url"])
+                    rows.append({"title": x["title"], "url": x["url"], "content": x["content"],
+                                 "official": rtp.is_official(x["url"])})
+            return rows[:10]
         if name == "extract_page":
             urls = [u for u in args["urls"][:4] if not is_blocked(u)]
             if not urls:

@@ -47,7 +47,16 @@ OFFICIAL_DOMAINS = (
     "ncquickpass.com",      # NC Quick Pass, run by the NC Turnpike Authority (NCDOT)
     "wakegov.com",          # Wake County government
     "townofcary.org", "townofchapelhill.org", "townofmorrisville.org",
+    "duke-energy.com",      # the real utility's own scam-warning pages (it is often impersonated)
 )
+
+# Searched alongside every open web search, so official warnings are never crowded out by news.
+TRUSTED_SEARCH_DOMAINS = [
+    "consumer.ftc.gov", "ftc.gov", "reportfraud.ftc.gov", "fcc.gov", "ic3.gov", "fbi.gov", "consumerfinance.gov",
+    "usa.gov", "identitytheft.gov", "ncdoj.gov", "ncdot.gov", "ncquickpass.com", "ncrec.gov", "nclbgc.org",
+    "sosnc.gov", "ncdmv.gov", "nc.gov", "raleighnc.gov", "durhamnc.gov", "dconc.gov", "wake.gov", "wakegov.com",
+    "townofcary.org", "townofchapelhill.org", "orangecountync.gov", "bbb.org", "duke-energy.com",
+]
 NOT_OFFICIAL = ("wikipedia.org", "wikimedia.org")
 AGENDA_HOSTS = ("legistar.com", "granicus.com", "civicclerk.com", "civicplus.com", "arcgis.com",
                 "boarddocs.com", "primegov.com", "iqm2.com", "novusagenda.com", "municode.com")
