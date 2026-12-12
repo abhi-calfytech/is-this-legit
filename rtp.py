@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 
 # Place -> county. Durham, Raleigh, Cary and Chapel Hill first (the demo's core cities).
 PLACES = {
+    "All of the Triangle": "Durham, Wake and Orange counties",
     "Durham": "Durham County",
     "Raleigh": "Wake County",
     "Cary": "Wake County",
@@ -19,17 +20,21 @@ PLACES = {
     "Knightdale": "Wake County",
     "Research Triangle Park": "Durham County",
 }
-DEFAULT_PLACE = "Durham"
+DEFAULT_PLACE = "All of the Triangle"
 
 
 def label(place):
     """'Durham' -> 'Durham, NC (Durham County)'."""
+    if place == "All of the Triangle":
+        return "Research Triangle, NC (Durham, Wake and Orange counties)"
     return f"{place}, NC ({PLACES[place]})"
 
 
 def resolve(city):
     """Accept 'Durham', 'Durham, NC' or 'chapel hill'; return the canonical place or raise ValueError."""
     key = (city or "").split(",")[0].split("(")[0].strip().lower()
+    if key in ("research triangle", "the triangle", "triangle", "rtp area"):
+        return "All of the Triangle"
     for p in PLACES:
         if p.lower() == key:
             return p

@@ -19,7 +19,10 @@ COORDS = {
     "Morrisville": (35.8235, -78.8256), "Apex": (35.7327, -78.8503), "Holly Springs": (35.6513, -78.8336),
     "Wake Forest": (35.9799, -78.5097), "Garner": (35.7113, -78.6142), "Fuquay-Varina": (35.5843, -78.8000),
     "Knightdale": (35.7877, -78.4806), "Research Triangle Park": (35.8992, -78.8636),
+    "All of the Triangle": (35.8600, -78.8000),  # checks made without picking a town
 }
+REGION = "All of the Triangle"
+WINDOW_DAYS = 90  # "last 3 months"
 VERDICT_ORDER = ["Likely scam", "Suspicious, can't verify", "Looks legitimate"]
 # The kinds EXTRACT_SYSTEM may return. item_type comes from Claude reading attacker-written text,
 # so only these exact values are ever stored or shown; anything else becomes "other".
@@ -61,22 +64,30 @@ def _hex_rgb(hex_, a=200):
     return [int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a]
 
 
-def render(st, P, dark):
-    rows = load_checks()
-    st.markdown("### :material/map: Scams checked across the Triangle")
-    st.caption("Every check made with Is This Legit?, by town. We record the town, the verdict and the kind of "
-               "message, never what you pasted. This is a live demo, so the numbers are small and grow with each check.")
-    if not rows:
-        st.info("No checks yet. Run one on the **Check something** tab and it will appear here.",
+def render(st, P, dark, focus=REGION):
+    since = (dt.datetime.now() - dt.timedelta(days=WINDOW_DAYS)).isoformat(timespec="seconds")
+    rows = [r for r in load_checks() if r.get("ts", "") >= since]
+    if focus != REGION:
+        rows_here = [r for r in rows if r.get("place") == focus]
+    else:
+        rows_here = rows
+    where = "across the Triangle" if focus == REGION else f"in {focus}"
+    st.markdown(f"### :material/map: Scams checked {where}, last 3 months")
+    st.caption("Built from real checks made with Is This Legit?: town, verdict and kind of message only, never what "
+               "you pasted. Pick a town on the Check tab to zoom in.")
+    if not rows_here:
+        st.info(f"No checks {where} in the last 3 months yet. Run one on the **Check something** tab.",
                 icon=":material/travel_explore:")
-        return
+        if not rows:
+            return
 
     by_place = {}
     for r in rows:
         if r.get("place") in COORDS:
             by_place.setdefault(r["place"], []).append(r)
-    total = len(rows)
-    scams = sum(r.get("verdict") == "Likely scam" for r in rows)
+    scope = rows_here or rows  # tiles and charts: the selected area, or the whole Triangle if it has none yet
+    total = len(scope)
+    scams = sum(r.get("verdict") == "Likely scam" for r in scope)
     a, b, c = st.columns(3)
     a.metric("Checks so far", total, border=True)
     b.metric("Came back as likely scams", f"{round(100 * scams / total)}%", f"{scams} of {total}",
@@ -96,7 +107,10 @@ def render(st, P, dark):
 
     st.pydeck_chart(pdk.Deck(
         map_style=None,  # Streamlit's own basemap; follows the app's light or dark theme
-        initial_view_state=pdk.ViewState(latitude=35.85, longitude=-78.82, zoom=9.1, pitch=0),
+        initial_view_state=pdk.ViewState(
+            latitude=COORDS[focus][0] if focus != REGION else 35.85,
+            longitude=COORDS[focus][1] if focus != REGION else -78.82,
+            zoom=11.2 if focus != REGION else 9.1, pitch=0),
         layers=[
             pdk.Layer("ScatterplotLayer", points, get_position="[lon, lat]", get_radius="radius",
                       get_fill_color="fill", get_line_color="line", stroked=True, line_width_min_pixels=2,
@@ -116,7 +130,7 @@ def render(st, P, dark):
             "domain": False, "ticks": False, "labelFont": "Public Sans", "titleFont": "Public Sans"}
     with left:
         st.markdown("##### What people checked")
-        kinds = Counter(r.get("item_type", "other") for r in rows)
+        kinds = Counter(r.get("item_type", "other") for r in scope)
         data = [{"Kind": k.capitalize(), "Checks": v} for k, v in kinds.most_common()]
         chart = alt.Chart(alt.Data(values=data)).mark_bar(cornerRadiusEnd=4, height=18, color=P["ink"]).encode(
             x=alt.X("Checks:Q", axis=alt.Axis(tickMinStep=1, **axis), title="Checks"),
@@ -126,7 +140,7 @@ def render(st, P, dark):
                         width="stretch")
     with right:
         st.markdown("##### What we found")
-        counts = Counter(r.get("verdict") for r in rows)
+        counts = Counter(r.get("verdict") for r in scope)
         data = [{"Verdict": v, "Checks": counts.get(v, 0)} for v in VERDICT_ORDER]
         chart = alt.Chart(alt.Data(values=data)).mark_bar(cornerRadiusEnd=4, height=18).encode(
             x=alt.X("Checks:Q", axis=alt.Axis(tickMinStep=1, **axis), title="Checks"),

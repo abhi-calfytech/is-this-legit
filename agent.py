@@ -69,6 +69,9 @@ FALLBACK_MODELS = {"claude-sonnet-5-5", "claude-opus-5-5", "claude-opus-5", "cla
 
 
 def _create(**kw):
+    effort = kw.pop("effort", None)  # speed: lower effort for simple steps (models that support it)
+    if effort and MODEL in FALLBACK_MODELS:
+        kw["output_config"] = {"effort": effort}
     if MODEL in FALLBACK_MODELS:
         return claude.beta.messages.create(betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kw)
     return claude.messages.create(**kw)
@@ -155,7 +158,7 @@ TOOLS = [
 def run_tool(name, args):
     try:
         if name == "web_search":
-            kw = {"max_results": args.get("max_results", 6), "search_depth": "advanced"}
+            kw = {"max_results": args.get("max_results", 6), "search_depth": "fast"}  # Tavily's low-latency mode
             if args.get("recent_days"):
                 kw["days"] = int(args["recent_days"])
                 kw["topic"] = "news"
@@ -177,21 +180,21 @@ def agent_loop(system, prompt, max_tokens=16000):
     max_tokens = max(max_tokens, 16000)  # thinking tokens count against max_tokens
     messages = [{"role": "user", "content": prompt}]
     for step in range(MAX_STEPS):
-        resp = ask(model=MODEL, max_tokens=max_tokens, system=system, tools=TOOLS, messages=messages)
+        resp = ask(model=MODEL, max_tokens=max_tokens, system=system, tools=TOOLS, messages=messages, effort="medium")
         messages.append({"role": "assistant", "content": resp.content})
         if resp.stop_reason != "tool_use":
             return text_of(resp)
-        results = []
-        for b in resp.content:
-            if b.type == "tool_use":
-                log(f"  [{step}] {b.name}: {json.dumps(b.input)[:100]}")
-                results.append({"type": "tool_result", "tool_use_id": b.id,
-                                "content": json.dumps(run_tool(b.name, b.input))})
+        uses = [b for b in resp.content if b.type == "tool_use"]
+        for b in uses:
+            log(f"  [{step}] {b.name}: {json.dumps(b.input)[:100]}")
+        with ThreadPoolExecutor(WORKERS) as pool:  # Claude's searches in one step run at the same time
+            outs = list(pool.map(lambda b: run_tool(b.name, b.input), uses))
+        results = [{"type": "tool_result", "tool_use_id": b.id, "content": json.dumps(out)} for b, out in zip(uses, outs)]
         messages.append({"role": "user", "content": results})
     messages.append({"role": "user", "content": "Stop searching. Give your best answer now in the required format."})
     # History holds tool calls, so tools must still be declared; tool_choice none forces the answer.
     resp = ask(model=MODEL, max_tokens=max_tokens, system=system, tools=TOOLS,
-               tool_choice={"type": "none"}, messages=messages)
+               tool_choice={"type": "none"}, messages=messages, effort="medium")
     return text_of(resp)
 
 
@@ -297,7 +300,7 @@ def extract(item, city):
     # Each check starts with its own block list, so one check's domains never block the next
     # (e.g. after checking "is ncquickpass.com real?", its real pages must stay readable).
     BLOCKED_DOMAINS.clear()
-    resp = ask(model=MODEL, max_tokens=8000, system=EXTRACT_SYSTEM,
+    resp = ask(model=MODEL, max_tokens=8000, system=EXTRACT_SYSTEM, effort="low",
                messages=[{"role": "user", "content": f"Location: {city}\n{wrap_item(item)}"}])
     data = parse_json(text_of(resp))
     # Never let the agent open the suspicious item's own links, even disguised ones.

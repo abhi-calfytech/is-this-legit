@@ -141,7 +141,8 @@ def email_text(raw):
 
 def wait_card(slot, place):
     """While you wait: a real, confirmed local figure from today's saved brief (no extra calls), or a tip."""
-    facts = [s for s in (cached_brief(place) or {}).get("checked_stats", []) if s.get("verdict") == "confirmed"]
+    brief = cached_brief(place) or cached_brief("Durham") or {}  # any saved Triangle brief works for a tip
+    facts = [s for s in brief.get("checked_stats", []) if s.get("verdict") == "confirmed"]
     if facts and random.random() < 0.6:
         s = random.choice(facts)
         slot.markdown(f"<div class='wait'><b>Did you know</b><br/>{html.escape(str(s.get('stat', '')))} "
@@ -351,7 +352,7 @@ with tab_check:
                     st.markdown(source_line(s.get("source_url")), unsafe_allow_html=True)
 
 with tab_map:
-    community.render(st, P, DARK)
+    community.render(st, P, DARK, focus=st.session_state.get("place", rtp.DEFAULT_PLACE))
 
 st.markdown("<div class='built'>Built with <img src='app/static/claude.svg' alt='Claude logo'/> <b>Claude</b> + "
             "<b>Tavily</b> · We never open the link you send · General information, not legal advice.</div>",
