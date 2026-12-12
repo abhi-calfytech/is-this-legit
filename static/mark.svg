@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Is This Legit? shield">
+  <path d="M32 4 L56 13 V31 C56 46 45.5 55.5 32 60 C18.5 55.5 8 46 8 31 V13 Z" fill="#1D4E89"/>
+  <path d="M32 10 L50 17 V31 C50 42.5 42.5 50 32 54 Z" fill="#3E78C8" opacity=".55"/>
+  <path d="M21 32.5 L28.5 40 L43.5 25" fill="none" stroke="#F7F4EE" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

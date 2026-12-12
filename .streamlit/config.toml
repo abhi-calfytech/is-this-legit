@@ -55,3 +55,6 @@ borderColor = "#2C3848"
 
 [theme.dark.sidebar]
 backgroundColor = "#0C1117"
+
+[client]
+toolbarMode = "minimal"
