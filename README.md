@@ -9,7 +9,7 @@ Built for Durham, Raleigh, Cary, Chapel Hill and nearby towns, for Claude Build 
 
 | Check | Verdict | Share and report | Across the Triangle |
 |---|---|---|---|
-| ![Home](demo/01-home.png) | ![Verdict](demo/05-verdict.png) | ![Share](demo/08-share-and-report.png) | ![Map](demo/09-map.png) |
+| ![Home](demo/01-home.png) | ![Verdict](demo/05-verdict.png) | ![Share](demo/09-share-and-report.png) | ![Map](demo/10-map.png) |
 
 ## Why it matters
 Fake toll texts, rentals that don't exist, unlicensed contractors and "your power will be cut off" calls hit Triangle families every day. The checks that would expose them (agency warnings, license lookups, scam reports) are scattered across dozens of sites. Is This Legit? does those checks in about a minute and tells you, in plain words, what to do next.
