@@ -8,7 +8,7 @@ import random
 import re
 import time
 from email import policy
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import streamlit as st
 
@@ -310,10 +310,23 @@ with tab_check:
                     col.link_button(label, url, icon=ic, width="stretch")
                 for step in RECOVERY:
                     st.markdown(f"- {step}")
-            with st.expander(":material/share: Warn family or friends"):
-                st.code(f"Heads up: I checked this with Is This Legit? and it came back \"{verdict}\". "
-                        f"{final.get('one_line') or result.get('one_line', '')} Don't click links or pay anyone from a "
-                        "message like this.", language=None, wrap_lines=True)
+            with st.expander(":material/share: Share a warning and report it", expanded=kind == "scam"):
+                warning = (f"Heads up: I checked this with Is This Legit? and it came back \"{verdict}\". "
+                           f"{final.get('one_line') or result.get('one_line', '')} Don't click links or pay anyone "
+                           "from a message like this.")
+                body = quote(warning)
+                st.markdown("**Send this warning to family or friends**")
+                s1, s2, s3 = st.columns(3)
+                s1.link_button("Text message", f"sms:?&body={body}", icon=":material/sms:", width="stretch")
+                s2.link_button("Email", f"mailto:?subject={quote('Scam warning: ' + verdict)}&body={body}",
+                               icon=":material/mail:", width="stretch")
+                s3.link_button("WhatsApp", f"https://wa.me/?text={body}", icon=":material/chat:", width="stretch")
+                st.code(warning, language=None, wrap_lines=True)
+                st.markdown("**Got this as a text? Report it to your phone carrier**")
+                r1, r2 = st.columns([1, 2], vertical_alignment="center")
+                r1.link_button("Forward to 7726", "sms:7726", icon=":material/forward_to_inbox:", width="stretch")
+                r2.caption("Forward the original scam text to **7726** (it spells SPAM). AT&T, Verizon, T-Mobile and "
+                           "other US carriers use it to block the sender. It's free. Then delete the text.")
             with st.expander(":material/source: Sources and quality score"):
                 rows = {}
                 for f in found:
