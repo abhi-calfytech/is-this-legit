@@ -11,6 +11,8 @@ Built for Durham, Raleigh, Cary, Chapel Hill and nearby towns, for Claude Build 
 |---|---|---|---|
 | ![Home](demo/01-home.png) | ![Verdict](demo/05-verdict.png) | ![Share](demo/09-share-and-report.png) | ![Map](demo/10-map.png) |
 
+> Built first for North Carolina's Research Triangle as a pilot. The approach is region-agnostic: point it at another area's official sources (`rtp.py`) and it works for any city.
+
 ## Why it matters
 Fake toll texts, rentals that don't exist, unlicensed contractors and "your power will be cut off" calls hit Triangle families every day. The checks that would expose them (agency warnings, license lookups, scam reports) are scattered across dozens of sites. Is This Legit? does those checks in about a minute and tells you, in plain words, what to do next.
 
@@ -66,4 +68,4 @@ Durham, Raleigh, Cary, Chapel Hill, Carrboro, Hillsborough, Morrisville, Apex, H
 | `evals.py`, `cases.json` | Scorecard and test suite |
 | `static/` | Fonts (Fraunces, Public Sans; SIL Open Font License), logo mark, Claude logo (Simple Icons) |
 
-*General information, not legal advice.*
+*Is This Legit? is an independent project and isn't affiliated with, or endorsed by, any government agency or company it mentions. It gives general information, not legal advice.*
