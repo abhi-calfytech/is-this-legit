@@ -365,7 +365,10 @@ with tab_check:
                     st.markdown(source_line(s.get("source_url")), unsafe_allow_html=True)
 
 with tab_map:
-    community.render(st, P, DARK, focus=st.session_state.get("place", rtp.DEFAULT_PLACE))
+    _o = st.session_state.get("outcome") or {}
+    _kind = (_o.get("facts") or {}).get("item_type") or st.query_params.get("kind")
+    community.render(st, P, DARK, focus=st.session_state.get("place", rtp.DEFAULT_PLACE),
+                     kind=(_kind or "").lower() or None)
 
 st.markdown("<div class='built'>Built with <img src='app/static/claude.svg' alt='Claude logo'/> <b>Claude</b> + "
             "<b>Tavily</b> · We never open the link you send · General information, not legal advice.</div>",

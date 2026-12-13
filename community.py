@@ -64,15 +64,28 @@ def _hex_rgb(hex_, a=200):
     return [int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a]
 
 
-def render(st, P, dark, focus=REGION):
+KIND_LABEL = {"text message": "scam texts", "phone call": "scam calls", "email": "scam emails",
+              "website": "scam websites", "landlord/rental": "rental scams", "contractor": "contractor scams",
+              "charity": "charity scams", "job offer": "job scams", "online seller": "online-seller scams",
+              "investment": "investment scams"}
+
+
+def render(st, P, dark, focus=REGION, kind=None):
+    """kind: the type of the scam just checked. When set, show only checks of that same type."""
     since = (dt.datetime.now() - dt.timedelta(days=WINDOW_DAYS)).isoformat(timespec="seconds")
     rows = [r for r in load_checks() if r.get("ts", "") >= since]
+    kind = kind if kind in KIND_LABEL else None
+    if kind and st.toggle(f"Only {KIND_LABEL[kind]}, like the one you checked", value=True, key="same_kind"):
+        rows = [r for r in rows if r.get("item_type") == kind]
+    else:
+        kind = None
     if focus != REGION:
         rows_here = [r for r in rows if r.get("place") == focus]
     else:
         rows_here = rows
     where = "across the Triangle" if focus == REGION else f"in {focus}"
-    st.markdown(f"### :material/map: Scams checked {where}, last 3 months")
+    what = f"Similar {KIND_LABEL[kind]}" if kind else "Scams"
+    st.markdown(f"### :material/map: {what} checked {where}, last 3 months")
     st.caption("Built from real checks made with Is This Legit?: town, verdict and kind of message only, never what "
                "you pasted. Pick a town on the Check tab to zoom in.")
     if not rows_here:
